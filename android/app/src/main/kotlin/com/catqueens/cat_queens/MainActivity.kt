@@ -1,151 +1,188 @@
 package com.catqueens.cat_queens
 
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.media.SoundPool
-import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.catqueens.cat_queens.core.audio.SoundService
+import com.catqueens.cat_queens.core.storage.DailyChallengeRepository
+import com.catqueens.cat_queens.core.storage.LocalProgressRepository
+import com.catqueens.cat_queens.core.storage.ProfileRepository
+import com.catqueens.cat_queens.core.storage.SettingsRepository
+import com.catqueens.cat_queens.core.storage.SharedPreferencesStorageService
+import com.catqueens.cat_queens.core.storage.StreakRepository
+import com.catqueens.cat_queens.core.theme.AppColors
+import com.catqueens.cat_queens.features.daily.DailyChallengeScreen
+import com.catqueens.cat_queens.features.game.GameScreen
+import com.catqueens.cat_queens.features.home.HomeScreen
+import com.catqueens.cat_queens.features.profile.ProfileScreen
+import com.catqueens.cat_queens.features.settings.SettingsScreen
+import com.catqueens.cat_queens.features.splash.SplashScreen
+import com.catqueens.cat_queens.features.streak.StreakScreen
 
-class MainActivity : FlutterActivity() {
-    private val CHANNEL = "com.catqueens/sound"
-    private var soundPool: SoundPool? = null
-    private val soundMap = mutableMapOf<String, Int>()
-    private var isMuted = false
-    private var bgmPlayer: MediaPlayer? = null
-    private var isMusicEnabled = true
+sealed interface AppRoute {
+    data object Splash : AppRoute
+    data object Home : AppRoute
+    data class Game(val level: Int) : AppRoute
+    data object Profile : AppRoute
+    data object Streak : AppRoute
+    data object Daily : AppRoute
+    data object Settings : AppRoute
+}
 
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        initSoundPool()
-        initBgm()
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
-            when (call.method) {
-                "play" -> {
-                    val sound = call.argument<String>("sound")
-                    if (!isMuted && sound != null) {
-                        playSound(sound)
-                    }
-                    result.success(true)
-                }
-                "setMuted" -> {
-                    isMuted = call.argument<Boolean>("muted") ?: false
-                    result.success(true)
-                }
-                "startBgm" -> {
-                    startBgm()
-                    result.success(true)
-                }
-                "stopBgm" -> {
-                    stopBgm()
-                    result.success(true)
-                }
-                "setMusicEnabled" -> {
-                    val enabled = call.argument<Boolean>("enabled") ?: true
-                    isMusicEnabled = enabled
-                    if (enabled) {
-                        startBgm()
-                    } else {
-                        pauseBgm()
-                    }
-                    result.success(true)
-                }
-                else -> result.notImplemented()
-            }
+        val storage = SharedPreferencesStorageService(this)
+        val settingsRepo = SettingsRepository(storage)
+        val progressRepo = LocalProgressRepository(storage)
+        val profileRepo = ProfileRepository(storage)
+        val streakRepo = StreakRepository(storage)
+        val dailyRepo = DailyChallengeRepository(storage)
+
+        SoundService.init(this)
+        SoundService.startBgm()
+
+        setContent {
+            CatQueensApp(
+                progressRepo = progressRepo,
+                profileRepo = profileRepo,
+                streakRepo = streakRepo,
+                dailyRepo = dailyRepo,
+                settingsRepo = settingsRepo,
+            )
         }
-    }
-
-    private fun initSoundPool() {
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_GAME)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build()
-
-        soundPool = SoundPool.Builder()
-            .setMaxStreams(8)
-            .setAudioAttributes(attributes)
-            .build()
-
-        loadSound("tap", R.raw.sfx_tap)
-        loadSound("queen", R.raw.sfx_queen)
-        loadSound("meow", R.raw.sfx_meow)
-        loadSound("error", R.raw.sfx_error)
-        loadSound("win", R.raw.sfx_win)
-        loadSound("click", R.raw.sfx_click)
-    }
-
-    private fun loadSound(key: String, resId: Int) {
-        soundPool?.let { pool ->
-            try {
-                val id = pool.load(this, resId, 1)
-                soundMap[key] = id
-            } catch (_: Exception) {}
-        }
-    }
-
-    private fun playSound(key: String) {
-        val soundId = soundMap[key] ?: return
-        soundPool?.play(soundId, 1.0f, 1.0f, 1, 0, 1.0f)
-    }
-
-    private fun initBgm() {
-        try {
-            if (bgmPlayer == null) {
-                bgmPlayer = MediaPlayer.create(this, R.raw.bgm_cozy)?.apply {
-                    isLooping = true
-                    setVolume(0.45f, 0.45f)
-                }
-            }
-            if (isMusicEnabled && bgmPlayer?.isPlaying == false) {
-                bgmPlayer?.start()
-            }
-        } catch (_: Exception) {}
-    }
-
-    private fun startBgm() {
-        if (!isMusicEnabled) return
-        try {
-            if (bgmPlayer == null) {
-                initBgm()
-            } else if (!bgmPlayer!!.isPlaying) {
-                bgmPlayer?.start()
-            }
-        } catch (_: Exception) {}
-    }
-
-    private fun pauseBgm() {
-        try {
-            if (bgmPlayer?.isPlaying == true) {
-                bgmPlayer?.pause()
-            }
-        } catch (_: Exception) {}
-    }
-
-    private fun stopBgm() {
-        try {
-            bgmPlayer?.stop()
-            bgmPlayer?.release()
-            bgmPlayer = null
-        } catch (_: Exception) {}
     }
 
     override fun onResume() {
         super.onResume()
-        if (isMusicEnabled) {
-            startBgm()
+        if (SoundService.isMusicEnabled) {
+            SoundService.startBgm()
         }
     }
 
     override fun onPause() {
-        pauseBgm()
+        SoundService.pauseBgm()
         super.onPause()
     }
 
     override fun onDestroy() {
-        soundPool?.release()
-        soundPool = null
-        stopBgm()
+        SoundService.release()
         super.onDestroy()
+    }
+}
+
+@Composable
+fun CatQueensApp(
+    progressRepo: LocalProgressRepository,
+    profileRepo: ProfileRepository,
+    streakRepo: StreakRepository,
+    dailyRepo: DailyChallengeRepository,
+    settingsRepo: SettingsRepository,
+) {
+    var route by remember { mutableStateOf<AppRoute>(AppRoute.Splash) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val progress by progressRepo.progressFlow.collectAsState()
+    val streakInfo by streakRepo.streakFlow.collectAsState()
+
+    val colorScheme = lightColorScheme(
+        primary = AppColors.Primary,
+        surface = AppColors.Background,
+        background = AppColors.Background,
+    )
+
+    MaterialTheme(colorScheme = colorScheme) {
+        Scaffold(
+            containerColor = AppColors.Background,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.navigationBarsPadding(),
+                ) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = AppColors.TextDarkBrown,
+                        contentColor = Color.White,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                when (val current = route) {
+                    AppRoute.Splash -> SplashScreen(
+                        onFinished = { route = AppRoute.Home },
+                    )
+                    AppRoute.Home -> HomeScreen(
+                        progress = progress,
+                        streakInfo = streakInfo,
+                        snackbarHostState = snackbarHostState,
+                        onOpenProfile = { route = AppRoute.Profile },
+                        onOpenStreak = { route = AppRoute.Streak },
+                        onOpenSettings = { route = AppRoute.Settings },
+                        onPlayLevel = { level -> route = AppRoute.Game(level) },
+                        onOpenDaily = { route = AppRoute.Daily },
+                    )
+                    is AppRoute.Game -> GameScreen(
+                        initialLevel = current.level,
+                        progressRepo = progressRepo,
+                        streakRepo = streakRepo,
+                        settingsRepo = settingsRepo,
+                        snackbarHostState = snackbarHostState,
+                        onBackToHome = { route = AppRoute.Home },
+                    )
+                    AppRoute.Profile -> ProfileScreen(
+                        profileRepo = profileRepo,
+                        snackbarHostState = snackbarHostState,
+                        onBackToHome = { route = AppRoute.Home },
+                    )
+                    AppRoute.Streak -> StreakScreen(
+                        streakInfo = streakInfo,
+                        progress = progress,
+                        snackbarHostState = snackbarHostState,
+                        onBackToHome = { route = AppRoute.Home },
+                        onPlayLevel = { level -> route = AppRoute.Game(level) },
+                        onOpenDaily = { route = AppRoute.Daily },
+                    )
+                    AppRoute.Daily -> DailyChallengeScreen(
+                        progress = progress,
+                        dailyRepo = dailyRepo,
+                        onBackToHome = { route = AppRoute.Home },
+                        onStartLevel = { level -> route = AppRoute.Game(level) },
+                    )
+                    AppRoute.Settings -> SettingsScreen(
+                        settingsRepo = settingsRepo,
+                        onBackToHome = { route = AppRoute.Home },
+                    )
+                }
+            }
+        }
     }
 }

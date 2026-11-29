@@ -1,17 +1,22 @@
-# cat_queens
+# CatQueens
 
-A new Flutter project.
+A cozy cat logic puzzle game built natively for **Android (Kotlin + Jetpack Compose)** and **iOS (Swift + SwiftUI)**.
 
-## Getting Started
+## Project Structure
 
-This project is a starting point for a Flutter application.
+- `android/` — Native Android app written in Kotlin using Jetpack Compose, SoundPool/MediaPlayer audio, and SharedPreferences persistence.
+- `ios/` — Native iOS app written in Swift using SwiftUI, AVFoundation audio, and UserDefaults persistence.
 
-A few resources to get you started if this is your first Flutter project:
+## Building & Testing
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### Android (Kotlin)
+```bash
+cd android
+./gradlew testDebugUnitTest assembleDebug
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### iOS (Swift)
+Open `ios/Runner.xcodeproj` in Xcode (iOS 15.0+), or run via `xcodebuild`:
+```bash
+xcodebuild test -project ios/Runner.xcodeproj -scheme Runner -destination 'platform=iOS Simulator,name=iPhone 15'
+```
