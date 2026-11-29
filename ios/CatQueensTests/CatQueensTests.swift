@@ -1,7 +1,7 @@
 import XCTest
-@testable import Runner
+@testable import CatQueens
 
-final class RunnerTests: XCTestCase {
+final class CatQueensTests: XCTestCase {
     func testCellPosIndexAndAdjacency() {
         let pos = CellPos(row: 2, col: 3)
         XCTAssertEqual(pos.toIndex(n: 5), 13)

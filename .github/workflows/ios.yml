@@ -22,8 +22,8 @@ jobs:
           SIM_ID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && !/unavailable/ {print $2; exit}')
           echo "Using Simulator UDID: $SIM_ID"
           xcodebuild test \
-            -project ios/Runner.xcodeproj \
-            -scheme Runner \
+            -project ios/CatQueens.xcodeproj \
+            -scheme CatQueens \
             -destination "id=$SIM_ID" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO
@@ -31,8 +31,8 @@ jobs:
       - name: Build Unsigned Release App for iOS
         run: |
           xcodebuild build \
-            -project ios/Runner.xcodeproj \
-            -scheme Runner \
+            -project ios/CatQueens.xcodeproj \
+            -scheme CatQueens \
             -configuration Release \
             -sdk iphoneos \
             -destination "generic/platform=iOS" \
@@ -44,9 +44,9 @@ jobs:
 
       - name: Package Payload into Sideloadly IPA
         run: |
-          APP_PATH="build/ios/Build/Products/Release-iphoneos/Runner.app"
+          APP_PATH="build/ios/Build/Products/Release-iphoneos/CatQueens.app"
           if [ ! -d "$APP_PATH" ]; then
-            echo "Error: Runner.app not found at $APP_PATH"
+            echo "Error: CatQueens.app not found at $APP_PATH"
             exit 1
           fi
           mkdir -p build/ios/ipa_stage/Payload
