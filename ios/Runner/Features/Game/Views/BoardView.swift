@@ -158,8 +158,20 @@ struct BoardView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onChange(of: state.level.levelNumber) { _ in
+            dragStartCell = nil
+            lastDraggedCell = nil
+            isDraggingGesture = false
+            lastTapTime = nil
+            lastTappedCell = nil
+            activeBursts.removeAll()
+            showGreatBanner = false
+        }
         .onChange(of: state.lastSuccessCell) { newCell in
-            guard let cell = newCell else { return }
+            guard let cell = newCell else {
+                showGreatBanner = false
+                return
+            }
             let scoreText = state.status == .won ? "+\(state.score)" : "+100"
             activeBursts.append(ActiveBurst(pos: cell, scoreText: scoreText))
             withAnimation(.interpolatingSpring(stiffness: 200, damping: 12)) {

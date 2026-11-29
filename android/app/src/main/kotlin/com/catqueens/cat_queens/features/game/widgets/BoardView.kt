@@ -24,10 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +72,18 @@ fun BoardView(
     var lastObservedSuccess by remember { mutableStateOf<CellPos?>(null) }
     var lastTapTimeMs by remember { mutableLongStateOf(0L) }
     var lastTappedCell by remember { mutableStateOf<CellPos?>(null) }
+
+    val currentOnTapCell by rememberUpdatedState(onTapCell)
+    val currentOnDoubleTapCell by rememberUpdatedState(onDoubleTapCell)
+    val currentOnDragCell by rememberUpdatedState(onDragCell)
+
+    LaunchedEffect(state.level.levelNumber) {
+        activeBursts.clear()
+        lastObservedSuccess = null
+        showGreatBanner = false
+        lastTapTimeMs = 0L
+        lastTappedCell = null
+    }
 
     LaunchedEffect(state.lastSuccessCell, state.level.levelNumber) {
         val cell = state.lastSuccessCell
@@ -147,12 +161,12 @@ fun BoardView(
                     if (lastTappedCell == pos && (now - lastTapTimeMs) < 320L) {
                         lastTapTimeMs = 0L
                         lastTappedCell = null
-                        onDoubleTapCell(pos)
+                        currentOnDoubleTapCell(pos)
                     } else {
                         lastTapTimeMs = now
                         lastTappedCell = pos
                         SoundService.playTap()
-                        onTapCell(pos)
+                        currentOnTapCell(pos)
                     }
                 }
 
@@ -160,7 +174,7 @@ fun BoardView(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .pointerInput(n, boardWidthPx) {
+                            .pointerInput(state.level.levelNumber, n, boardWidthPx) {
                                 val touchSlop = viewConfiguration.touchSlop
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -188,13 +202,13 @@ fun BoardView(
                                             if (startCell != null) {
                                                 lastDraggedCell = startCell
                                                 SoundService.playTap()
-                                                onDragCell(startCell)
+                                                currentOnDragCell(startCell)
                                             }
                                         }
                                         if (isDragging && currentCell != null && currentCell != lastDraggedCell) {
                                             lastDraggedCell = currentCell
                                             SoundService.playTap()
-                                            onDragCell(currentCell)
+                                            currentOnDragCell(currentCell)
                                         }
                                     }
                                 }
@@ -209,29 +223,31 @@ fun BoardView(
                                 horizontalArrangement = Arrangement.spacedBy(cellSpacingDp),
                             ) {
                                 for (c in 0 until n) {
-                                    val pos = CellPos(r, c)
-                                    val reg = state.level.getRegionAt(pos)
-                                    val color = regionColors[reg % regionColors.size]
-                                    val mark = state.getMarkAt(pos)
-                                    val isGiven = state.isGiven(pos)
-                                    val isError = state.lastErrorCell == pos
-                                    val isHighlighted = state.highlightedCell == pos
+                                    key(state.level.levelNumber, r, c) {
+                                        val pos = CellPos(r, c)
+                                        val reg = state.level.getRegionAt(pos)
+                                        val color = regionColors[reg % regionColors.size]
+                                        val mark = state.getMarkAt(pos)
+                                        val isGiven = state.isGiven(pos)
+                                        val isError = state.lastErrorCell == pos
+                                        val isHighlighted = state.highlightedCell == pos
 
-                                    CellView(
-                                        pos = pos,
-                                        n = n,
-                                        regionColor = color,
-                                        regionIndex = reg,
-                                        showPattern = showPattern,
-                                        mark = mark,
-                                        isGiven = isGiven,
-                                        isError = isError,
-                                        errorKey = state.errorKey,
-                                        isHighlighted = isHighlighted,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxSize(),
-                                    )
+                                        CellView(
+                                            pos = pos,
+                                            n = n,
+                                            regionColor = color,
+                                            regionIndex = reg,
+                                            showPattern = showPattern,
+                                            mark = mark,
+                                            isGiven = isGiven,
+                                            isError = isError,
+                                            errorKey = state.errorKey,
+                                            isHighlighted = isHighlighted,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxSize(),
+                                        )
+                                    }
                                 }
                             }
                         }
