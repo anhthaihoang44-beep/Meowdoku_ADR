@@ -25,7 +25,7 @@ struct SeededRandomNumberGenerator: RandomNumberGenerator {
 enum LevelGenerator {
     static func generateLevel(
         levelNumber: Int,
-        seedOverride: Int? = null
+        seedOverride: Int? = nil
     ) -> LevelConfig {
         let seed = seedOverride ?? (levelNumber * 10007 + 42)
         let n = LevelProgression.getGridSize(levelNumber: levelNumber)
